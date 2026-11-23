@@ -1,0 +1,7 @@
+[ {
+  "id" : "d586780e-e8dc-4a59-8c82-cf99ec0c97d2",
+  "name" : "analysts",
+  "description" : "",
+  "path" : "/analysts",
+  "subGroups" : [ ]
+} ]

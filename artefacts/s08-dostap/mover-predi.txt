@@ -1,0 +1,7 @@
+[ {
+  "id" : "9662cab3-e7fc-4687-9da0-744629f3bf0e",
+  "name" : "staff",
+  "description" : "",
+  "path" : "/staff",
+  "subGroups" : [ ]
+} ]

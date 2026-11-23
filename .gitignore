@@ -20,3 +20,7 @@ provision-*.sh
 .DS_Store
 Thumbs.db
 *.swp
+
+# Keycloak build scripts
+build-keycloak.sh
+mfa-po-rolya.sh
