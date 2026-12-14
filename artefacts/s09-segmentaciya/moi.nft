@@ -58,6 +58,13 @@ table inet firma {
         # изискване 3: публичният Dashboard (443/tcp) от интернет; адресът вече е сменен от DNAT (таблица nat)
         iifname $IF_INET oifname $IF_HQ ip daddr $DASHBOARD tcp dport 443 accept comment "изискване 3: Dashboard 443 от интернет"
 
+	 # изискване 4: IoT без интернет (с отделен префикс в журнала)
+        iifname $IOT_IFS oifname $IF_INET counter log prefix "[SMARTCITY-NET-DROP] " drop comment "изискване 4: IoT без интернет"
+
+        # изискване 5: VLAN изолация, IoT сегментите не говорят помежду си (с отделен префикс в журнала)
+        iifname $IOT_IFS oifname $IOT_IFS counter log prefix "[SMARTCITY-ISO-DROP] " drop comment "изискване 5: изолация между IoT VLAN"
+
+        # всичко останало пада (policy drop) и се записва
 	counter log prefix "[SMARTCITY-DROP] "
     }
 
