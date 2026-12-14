@@ -1,0 +1,64 @@
+#!/usr/sbin/nft -f
+# МИС, Час 9. Защитна стена на gw за SMARTCITY
+# Генерирано от postroi-segmenti.sh skelet на 2026-12-14. Попълни местата, отбелязани с >>>.
+# Ред на работа: матрица на потоците -> правило с коментар "изискване N" -> proba разрешено и забранено -> zhurnal.
+# Прилагане: ./postroi-segmenti.sh probvai moi.nft   (връща старото след 60 s без потвърждение)
+
+flush ruleset
+
+define MGMT = "eth0"      # интерфейсът, през който управляваш gw (ssh от лаптопа)
+define IF_HQ         = "v-hq"
+define IF_ELSVET     = "v-elsvet"
+define IF_ELTRAFIK   = "v-eltrafik"
+define IF_ELKONT     = "v-elkont"
+define IF_TOPSVET    = "v-topsvet"
+define IF_TOPTRAFIK  = "v-toptrafik"
+define IF_TOPKONT    = "v-topkont"
+define IF_INET       = "v-inet"
+define NET_HQ        = 10.240.0.0/24
+define NET_ELSVET    = 10.241.0.0/24
+define NET_ELTRAFIK  = 10.241.1.0/24
+define NET_ELKONT    = 10.241.2.0/24
+define NET_TOPSVET   = 10.242.0.0/24
+define NET_TOPTRAFIK = 10.242.1.0/24
+define NET_TOPKONT   = 10.242.2.0/24
+define NET_INET      = 203.0.113.0/24
+
+table inet firma {
+    chain input {
+        # трафик КЪМ самия gw
+        type filter hook input priority filter; policy drop;
+        ct state established,related accept
+        ct state invalid drop
+        iifname "lo" accept
+        iifname $MGMT tcp dport 22 accept comment "управление на gw"
+        # >>> услуги на самия gw от сценария (например NTP на адреса на gw)
+        counter log prefix "[SMARTCITY-IN-DROP] "
+    }
+
+    chain forward {
+        # трафик ПРЕЗ gw, между сегментите: тук е сегментацията
+        type filter hook forward priority filter; policy drop;
+        ct state established,related accept
+        ct state invalid drop
+        # >>> по едно правило за всяко изискване от сценария, с коментар
+        # пример: iifname $IF_PLOVDIV ip daddr 10.0.0.10 tcp dport 8080 accept comment "изискване 1: Пловдив към ERP"
+        counter log prefix "[SMARTCITY-DROP] "
+    }
+
+    chain output {
+        type filter hook output priority filter; policy accept;
+    }
+}
+
+table ip nat {
+    chain prerouting {
+        type nat hook prerouting priority dstnat; policy accept;
+        # >>> DNAT, ако сценарият публикува услуга към интернет (сегмент inet)
+    }
+    chain postrouting {
+        type nat hook postrouting priority srcnat; policy accept;
+        # >>> masquerade, ако сценарият дава интернет на някой сегмент
+        # пример: oifname $IF_INET ip saddr $NET_HQ masquerade
+    }
+}
