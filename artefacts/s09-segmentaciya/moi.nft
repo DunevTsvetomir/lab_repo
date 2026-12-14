@@ -24,6 +24,12 @@ define NET_TOPTRAFIK = 10.242.1.0/24
 define NET_TOPKONT   = 10.242.2.0/24
 define NET_INET      = 203.0.113.0/24
 
+define IOT_IFS = { $IF_ELSVET, $IF_ELTRAFIK, $IF_ELKONT, $IF_TOPSVET, $IF_TOPTRAFIK, $IF_TOPKONT }
+
+define MQTT_BROKER = 10.240.0.10     # MQTT брокер, Ямбол
+define DASHBOARD   = 10.240.0.20     # публичен Dashboard, Ямбол
+define GW_PUBLIC   = 203.0.113.1     # публичният адрес на gw (към интернет)
+
 table inet firma {
     chain input {
         # трафик КЪМ самия gw
@@ -43,7 +49,16 @@ table inet firma {
         ct state invalid drop
         # >>> по едно правило за всяко изискване от сценария, с коментар
         # пример: iifname $IF_PLOVDIV ip daddr 10.0.0.10 tcp dport 8080 accept comment "изискване 1: Пловдив към ERP"
-        counter log prefix "[SMARTCITY-DROP] "
+        # изискване 1: IoT устройствата към MQTT брокера (само 8883/tcp, само към брокера)
+        iifname $IOT_IFS oifname $IF_HQ ip daddr $MQTT_BROKER tcp dport 8883 accept comment "изискване 1: IoT към MQTT брокера 8883"
+
+        # изискване 2: само HQ започва връзка към IoT (8883/tcp); другите сегменти не започват нищо към IoT
+        iifname $IF_HQ ip saddr $NET_HQ oifname $IOT_IFS tcp dport 8883 accept comment "изискване 2: само HQ към IoT 8883"
+
+        # изискване 3: публичният Dashboard (443/tcp) от интернет; адресът вече е сменен от DNAT (таблица nat)
+        iifname $IF_INET oifname $IF_HQ ip daddr $DASHBOARD tcp dport 443 accept comment "изискване 3: Dashboard 443 от интернет"
+
+	counter log prefix "[SMARTCITY-DROP] "
     }
 
     chain output {
@@ -55,6 +70,8 @@ table ip nat {
     chain prerouting {
         type nat hook prerouting priority dstnat; policy accept;
         # >>> DNAT, ако сценарият публикува услуга към интернет (сегмент inet)
+	# изискване 3: публикуване на Dashboard-а на публичния адрес на gw
+        iifname $IF_INET ip daddr $GW_PUBLIC tcp dport 443 dnat to 10.240.0.20:443 comment "изискване 3: DNAT към Dashboard"
     }
     chain postrouting {
         type nat hook postrouting priority srcnat; policy accept;
